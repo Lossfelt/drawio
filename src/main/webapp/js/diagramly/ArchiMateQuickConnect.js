@@ -24,7 +24,7 @@
 		{id: 'accessUnspecified', label: 'Access (Unspecified)', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=none;dashed=1;startFill=0;dashPattern=1 4;'},
 		{id: 'access', label: 'Access (Read or Write)', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;endFill=0;dashed=1;dashPattern=1 4;'},
 		{id: 'accessReadWrite', label: 'Access (Read/Write)', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;endFill=0;dashed=1;startArrow=open;startFill=0;dashPattern=1 4;'},
-		{id: 'influence', label: 'Influence', value: '+/-', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;'},
+		{id: 'influence', label: 'Influence', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;'},
 		{id: 'association', label: 'Association', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=none;'},
 		{id: 'directedAssociation', label: 'Association (Directed)', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=openAsync;rounded=0;endFill=0;'},
 		{id: 'triggering', label: 'Triggering', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;dashed=0;endFill=1;'},
@@ -106,6 +106,21 @@
 		return null;
 	};
 
+	// A plateau, grouping or location may aggregate a junction to state that
+	// the junction belongs to it. Such an edge is not one of the relationships
+	// the junction connects, so it does not define the junction's type.
+	function isJunctionContainmentEdge(graph, edge)
+	{
+		return getCellStyleValue(graph, edge, 'archimateJunctionContainment', '0') == '1';
+	};
+
+	function isJunctionContainer(graph, cell)
+	{
+		var appType = getCellStyleValue(graph, cell, 'appType', null);
+
+		return appType == 'grouping' || appType == 'plateau' || appType == 'location';
+	};
+
 	function getJunctionRelationState(graph, junction, ignoredEdge)
 	{
 		var relationId = getCellStyleValue(graph, junction,
@@ -120,7 +135,7 @@
 
 		for (var i = 0; i < edges.length; i++)
 		{
-			if (edges[i] != ignoredEdge)
+			if (edges[i] != ignoredEdge && !isJunctionContainmentEdge(graph, edges[i]))
 			{
 				var edgeRelationId = getCellStyleValue(graph, edges[i],
 					'archimateRelation', null);
@@ -149,7 +164,7 @@
 			{status: 'empty'};
 	};
 
-	function applyArchiMateRelation(graph, edge, relation, junction)
+	function applyArchiMateRelation(graph, edge, relation, junctions)
 	{
 		if (!graph.model.contains(edge))
 		{
@@ -161,10 +176,13 @@
 		{
 			graph.model.setStyle(edge, relation.style + 'archimateRelation=' + relation.id + ';');
 
-			if (junction != null && graph.model.contains(junction))
+			for (var i = 0; i < junctions.length; i++)
 			{
-				graph.model.setStyle(junction, mxUtils.setStyle(
-					graph.model.getStyle(junction), 'archimateJunctionRelation', relation.id));
+				if (graph.model.contains(junctions[i]))
+				{
+					graph.model.setStyle(junctions[i], mxUtils.setStyle(
+						graph.model.getStyle(junctions[i]), 'archimateJunctionRelation', relation.id));
+				}
 			}
 
 			if (relation.value != null)
@@ -178,6 +196,180 @@
 		}
 
 		graph.setSelectionCell(edge);
+	};
+
+	function applyJunctionContainment(graph, edge)
+	{
+		if (graph.model.contains(edge))
+		{
+			graph.model.setStyle(edge, getRelationById('aggregation').style +
+				'archimateRelation=aggregation;archimateJunctionContainment=1;');
+			graph.setSelectionCell(edge);
+		}
+	};
+
+	function rejectJunctionEdge(ui, graph, edge, message)
+	{
+		if (graph.model.contains(edge))
+		{
+			graph.removeCells([edge]);
+		}
+
+		ui.showError('Junction-relasjon', message, 'OK');
+	};
+
+	function getJunctionStateMessage(state)
+	{
+		return (state.status == 'mixed') ?
+			'Junctionen har flere relasjonstyper. Rydd opp i junctionen før du legger til en ny relasjon.' :
+			'Junctionen har relasjoner som ikke er opprettet av ArchiMate hurtigkobling. Velg eller merk relasjonstypen manuelt før du fortsetter.';
+	};
+
+	function getRelationChoices(graph, edge, relationList, junctions)
+	{
+		var choices = [];
+
+		for (var i = 0; i < relationList.length; i++)
+		{
+			(function(relation)
+			{
+				choices.push({label: relation.label, apply: function()
+				{
+					applyArchiMateRelation(graph, edge, relation, junctions);
+				}});
+			})(relationList[i]);
+		}
+
+		return choices;
+	};
+
+	// Contiguous junctions are allowed (ArchiMate 4, section 5.5.1), provided
+	// all their relationships have the same type.
+	function connectJunctions(ui, graph, edge, first, second)
+	{
+		var states = [getJunctionRelationState(graph, first, edge),
+			getJunctionRelationState(graph, second, edge)];
+		var relation = null;
+
+		for (var i = 0; i < states.length; i++)
+		{
+			if (states[i].status == 'known')
+			{
+				if (relation != null && relation != states[i].relation)
+				{
+					rejectJunctionEdge(ui, graph, edge,
+						'Junctionene har ulike relasjonstyper og kan ikke kobles sammen.');
+
+					return;
+				}
+
+				relation = states[i].relation;
+			}
+			else if (states[i].status != 'empty')
+			{
+				rejectJunctionEdge(ui, graph, edge, getJunctionStateMessage(states[i]));
+
+				return;
+			}
+		}
+
+		if (relation != null)
+		{
+			applyArchiMateRelation(graph, edge, relation, [first, second]);
+		}
+		else
+		{
+			ui.showArchiMateQuickConnectDialog(edge,
+				getRelationChoices(graph, edge, relations, [first, second]), true);
+		}
+	};
+
+	function connectJunctionAndElement(ui, graph, edge, junction, element, elementIsSource)
+	{
+		var state = getJunctionRelationState(graph, junction, edge);
+		var canContain = elementIsSource && isJunctionContainer(graph, element);
+		var choices = [];
+
+		if (state.status == 'known')
+		{
+			if (!canContain)
+			{
+				applyArchiMateRelation(graph, edge, state.relation, [junction]);
+
+				return;
+			}
+
+			choices = getRelationChoices(graph, edge, [state.relation], [junction]);
+		}
+		else if (state.status == 'empty')
+		{
+			choices = getRelationChoices(graph, edge, relations, [junction]);
+		}
+		else if (!canContain)
+		{
+			rejectJunctionEdge(ui, graph, edge, getJunctionStateMessage(state));
+
+			return;
+		}
+
+		// A plateau, grouping or location may aggregate the junction itself
+		// (ArchiMate 4, section 5.5.1 and B.6) without joining its relationships.
+		if (canContain)
+		{
+			choices.push({label: 'Aggregation (junctionen tilhører elementet)', apply: function()
+			{
+				applyJunctionContainment(graph, edge);
+			}});
+		}
+
+		ui.showArchiMateQuickConnectDialog(edge, choices, true);
+	};
+
+	function handleArchiMateConnection(ui, graph, source, target, edge)
+	{
+		if (edge == null || source == null || target == null || !graph.model.contains(edge))
+		{
+			return;
+		}
+
+		var sourceJunction = getArchimate4JunctionType(graph, source);
+		var targetJunction = getArchimate4JunctionType(graph, target);
+
+		if (sourceJunction != null && targetJunction != null)
+		{
+			connectJunctions(ui, graph, edge, source, target);
+		}
+		else if (sourceJunction != null || targetJunction != null)
+		{
+			var junction = (sourceJunction != null) ? source : target;
+			var element = (sourceJunction != null) ? target : source;
+
+			if (isArchimate4Cell(graph, element))
+			{
+				connectJunctionAndElement(ui, graph, edge, junction, element,
+					targetJunction != null);
+			}
+		}
+		else if (isArchimate4Cell(graph, source) && isArchimate4Cell(graph, target))
+		{
+			ui.showArchiMateQuickConnectDialog(edge,
+				getRelationChoices(graph, edge, relations, []), false);
+		}
+	};
+
+	function hasJunctionRelationEdges(graph, junction)
+	{
+		var edges = graph.model.getEdges(junction) || [];
+
+		for (var i = 0; i < edges.length; i++)
+		{
+			if (!isJunctionContainmentEdge(graph, edges[i]))
+			{
+				return true;
+			}
+		}
+
+		return false;
 	};
 
 	function ArchiMateQuickConnectHoverIcons(editorUi)
@@ -203,62 +395,13 @@
 			var edge = evt.getProperty('cell');
 			var source = this.graph.archiMateQuickConnectSource;
 			var target = evt.getProperty('terminal');
-			var sourceJunction = getArchimate4JunctionType(this.graph, source);
-			var targetJunction = getArchimate4JunctionType(this.graph, target);
 
 			this.graph.archiMateQuickConnectSource = null;
 
-			if (edge != null && sourceJunction != null && targetJunction != null)
+			window.setTimeout(mxUtils.bind(this, function()
 			{
-				window.setTimeout(mxUtils.bind(this, function()
-				{
-					if (this.graph.model.contains(edge))
-					{
-						this.graph.removeCells([edge]);
-						this.editorUi.showError('Junction-relasjon',
-							'Junction til junction støttes ikke i denne versjonen.', 'OK');
-					}
-				}), 0);
-			}
-			else if (edge != null && source != null && target != null &&
-				(sourceJunction != null || targetJunction != null))
-			{
-				var junction = (sourceJunction != null) ? source : target;
-				var element = (sourceJunction != null) ? target : source;
-
-				if (isArchimate4Cell(this.graph, element))
-				{
-					window.setTimeout(mxUtils.bind(this, function()
-					{
-						var state = getJunctionRelationState(this.graph, junction, edge);
-
-						if (state.status == 'empty')
-						{
-							this.editorUi.showArchiMateQuickConnectDialog(edge, junction);
-						}
-						else if (state.status == 'known')
-						{
-							applyArchiMateRelation(this.graph, edge, state.relation, junction);
-						}
-						else if (this.graph.model.contains(edge))
-						{
-							this.graph.removeCells([edge]);
-							var message = (state.status == 'mixed') ?
-								'Junctionen har flere relasjonstyper. Rydd opp i junctionen før du legger til en ny relasjon.' :
-								'Junctionen har relasjoner som ikke er opprettet av ArchiMate hurtigkobling. Velg eller merk relasjonstypen manuelt før du fortsetter.';
-							this.editorUi.showError('Junction-relasjon', message, 'OK');
-						}
-					}), 0);
-				}
-			}
-			else if (edge != null && source != null && target != null &&
-				isArchimate4Cell(this.graph, source) && isArchimate4Cell(this.graph, target))
-			{
-				window.setTimeout(mxUtils.bind(this, function()
-				{
-					this.editorUi.showArchiMateQuickConnectDialog(edge);
-				}), 0);
-			}
+				handleArchiMateConnection(this.editorUi, this.graph, source, target, edge);
+			}), 0);
 		}));
 
 		this.graph.addListener(mxEvent.CELLS_REMOVED, mxUtils.bind(this, function(sender, evt)
@@ -287,7 +430,7 @@
 			for (var i = 0; i < junctions.length; i++)
 			{
 				if (this.graph.model.contains(junctions[i]) &&
-					this.graph.model.getEdges(junctions[i]).length == 0)
+					!hasJunctionRelationEdges(this.graph, junctions[i]))
 				{
 					this.graph.model.setStyle(junctions[i], mxUtils.setStyle(
 						this.graph.model.getStyle(junctions[i]), 'archimateJunctionRelation', null));
@@ -301,7 +444,7 @@
 		}));
 	};
 
-	EditorUi.prototype.showArchiMateQuickConnectDialog = function(edge, junction)
+	EditorUi.prototype.showArchiMateQuickConnectDialog = function(edge, choices, junction)
 	{
 		if (edge == null || !this.editor.graph.model.contains(edge))
 		{
@@ -321,7 +464,7 @@
 		container.appendChild(title);
 
 		var description = document.createElement('div');
-		mxUtils.write(description, (junction != null) ?
+		mxUtils.write(description, junction ?
 			'Relasjonstypen brukes automatisk for videre koblinger til denne junctionen.' :
 			'Relasjonen lagres som en vanlig draw.io-connector.');
 		description.style.marginBottom = '12px';
@@ -336,25 +479,19 @@
 		relationList.style.overflowY = 'auto';
 		container.appendChild(relationList);
 
-		var applyRelation = mxUtils.bind(this, function(relation)
+		for (var i = 0; i < choices.length; i++)
 		{
-			applyArchiMateRelation(graph, edge, relation, junction);
-
-			this.hideDialog();
-		});
-
-		for (var i = 0; i < relations.length; i++)
-		{
-			(function(relation)
+			(mxUtils.bind(this, function(choice)
 			{
-				var button = mxUtils.button(relation.label, function()
+				var button = mxUtils.button(choice.label, mxUtils.bind(this, function()
 				{
-					applyRelation(relation);
-				});
+					choice.apply();
+					this.hideDialog();
+				}));
 				button.style.width = '100%';
 				button.style.textAlign = 'left';
 				relationList.appendChild(button);
-			})(relations[i]);
+			}))(choices[i]);
 		}
 
 		var footer = document.createElement('div');
@@ -467,19 +604,13 @@
 		return getArchimate4ElementStyle(domain, fillColor, entry.appType, entry.archiType);
 	};
 
-	function getArchimate4ShapePickerCells(graph, source, includeJunctions)
+	function getArchimate4ShapePickerCells(graph, source)
 	{
 		var cells = [];
 
 		for (var i = 0; i < archimate4ShapePickerEntries.length; i++)
 		{
 			var entry = archimate4ShapePickerEntries[i];
-
-			if (entry.junction === true && !includeJunctions)
-			{
-				continue;
-			}
-
 			var style = entry.common ? getCommonElementStyle(graph, source, entry) : entry.style;
 			var value = (entry.value != null) ? entry.value : entry.label;
 			var cell = graph.createVertex(null, null, value, 0, 0, entry.width || 150,
@@ -501,54 +632,12 @@
 
 		if (isArchimate4Cell(graph, cell) || isJunction)
 		{
-			return getArchimate4ShapePickerCells(graph, cell, !isJunction);
+			// Junctions are offered from junctions too, since contiguous
+			// junctions are allowed (ArchiMate 4, section 5.5.1)
+			return getArchimate4ShapePickerCells(graph, cell);
 		}
 
 		return getCellsForShapePicker.apply(this, arguments);
-	};
-
-	function handleShapePickerConnection(ui, graph, source, target, edge)
-	{
-		var sourceJunction = getArchimate4JunctionType(graph, source);
-		var targetJunction = getArchimate4JunctionType(graph, target);
-
-		if (sourceJunction != null && targetJunction != null)
-		{
-			graph.removeCells([edge]);
-			ui.showError('Junction-relasjon',
-				'Junction til junction støttes ikke i denne versjonen.', 'OK');
-		}
-		else if (sourceJunction != null || targetJunction != null)
-		{
-			var junction = (sourceJunction != null) ? source : target;
-			var element = (sourceJunction != null) ? target : source;
-
-			if (isArchimate4Cell(graph, element))
-			{
-				var state = getJunctionRelationState(graph, junction, edge);
-
-				if (state.status == 'empty')
-				{
-					ui.showArchiMateQuickConnectDialog(edge, junction);
-				}
-				else if (state.status == 'known')
-				{
-					applyArchiMateRelation(graph, edge, state.relation, junction);
-				}
-				else
-				{
-					graph.removeCells([edge]);
-					var message = (state.status == 'mixed') ?
-						'Junctionen har flere relasjonstyper. Rydd opp i junctionen før du legger til en ny relasjon.' :
-						'Junctionen har relasjoner som ikke er opprettet av ArchiMate hurtigkobling. Velg eller merk relasjonstypen manuelt før du fortsetter.';
-					ui.showError('Junction-relasjon', message, 'OK');
-				}
-			}
-		}
-		else if (isArchimate4Cell(graph, source) && isArchimate4Cell(graph, target))
-		{
-			ui.showArchiMateQuickConnectDialog(edge);
-		}
 	};
 
 	// The normal Shape Picker flow creates an edge directly through
@@ -603,7 +692,7 @@
 					{
 						if (graph.model.contains(insertedEdge))
 						{
-							handleShapePickerConnection(ui, graph, source, target, insertedEdge);
+							handleArchiMateConnection(ui, graph, source, target, insertedEdge);
 						}
 					}, 0);
 				}

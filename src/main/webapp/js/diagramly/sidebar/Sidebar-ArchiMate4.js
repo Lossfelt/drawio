@@ -118,7 +118,8 @@
 
 			this.addEntry(dt + 'influence', function()
 			{
-				var edge = new mxCell('+/-', new mxGeometry(0, 0, 0, 0), 'edgeStyle=elbowEdgeStyle;html=1;endArrow=open;elbow=vertical;endFill=0;dashed=1;dashPattern=6 4;');
+				// Sign and strength are unspecified by default (ArchiMate 4, section 5.2.3)
+				var edge = new mxCell('', new mxGeometry(0, 0, 0, 0), 'edgeStyle=elbowEdgeStyle;html=1;endArrow=open;elbow=vertical;endFill=0;dashed=1;dashPattern=6 4;');
 				edge.geometry.setTerminalPoint(new mxPoint(0, 0), true);
 				edge.geometry.setTerminalPoint(new mxPoint(160, 0), false);
 				edge.geometry.relative = true;
