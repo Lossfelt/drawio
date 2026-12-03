@@ -380,7 +380,10 @@ else
                                     {
                                         mxscript('js/diagramly/ArchiMateKeyboardShortcuts.js', function()
                                         {
-                                            mxscript('js/diagramly/ArchiMateElementInfo.js', loadExtensions);
+                                            mxscript('js/diagramly/ArchiMateElementInfo.js', function()
+                                            {
+                                                mxscript('js/diagramly/ArchiMate4RelationshipData.js', loadExtensions);
+                                            });
                                         });
                                     });
                                 });
