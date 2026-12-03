@@ -19,7 +19,7 @@
 		{id: 'aggregation', label: 'Aggregation', style: 'html=1;startArrow=diamondThin;startFill=0;edgeStyle=orthogonalEdgeStyle;startSize=10;endArrow=none;endFill=0;'},
 		{id: 'composition', label: 'Composition', style: 'html=1;startArrow=diamondThin;startFill=1;edgeStyle=orthogonalEdgeStyle;startSize=10;endArrow=none;endFill=0;'},
 		{id: 'assignment', label: 'Assignment', style: 'endArrow=block;html=1;endFill=1;startArrow=oval;startFill=1;edgeStyle=orthogonalEdgeStyle;'},
-		{id: 'realization', label: 'Realization', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=0;dashed=1;'},
+		{id: 'realization', label: 'Realization', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=0;dashed=1;dashPattern=1 4;'},
 		{id: 'serving', label: 'Serving', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;endFill=1;'},
 		{id: 'accessUnspecified', label: 'Access (Unspecified)', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=none;dashed=1;startFill=0;dashPattern=1 4;'},
 		{id: 'access', label: 'Access (Read or Write)', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;endFill=0;dashed=1;dashPattern=1 4;'},
@@ -31,6 +31,14 @@
 		{id: 'flow', label: 'Flow', style: 'edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;dashed=1;endFill=1;dashPattern=6 4;'},
 		{id: 'specialization', label: 'Specialization', style: 'endArrow=block;html=1;endFill=0;edgeStyle=orthogonalEdgeStyle;'}
 	];
+
+	// ArchiMate 4 Table B-1 does not allow specialization through a junction.
+	// Aggregation and composition are kept because section 5.5.1 describes
+	// aggregation through a junction, even though Table B-1 omits it.
+	var junctionRelations = relations.filter(function(relation)
+	{
+		return relation.id != 'specialization';
+	});
 
 	function getCellStyleValue(graph, cell, key, defaultValue)
 	{
@@ -280,7 +288,7 @@
 		else
 		{
 			ui.showArchiMateQuickConnectDialog(edge,
-				getRelationChoices(graph, edge, relations, [first, second]), true);
+				getRelationChoices(graph, edge, junctionRelations, [first, second]), true);
 		}
 	};
 
@@ -303,7 +311,7 @@
 		}
 		else if (state.status == 'empty')
 		{
-			choices = getRelationChoices(graph, edge, relations, [junction]);
+			choices = getRelationChoices(graph, edge, junctionRelations, [junction]);
 		}
 		else if (!canContain)
 		{
