@@ -23,7 +23,66 @@
 		this.addArchimate4TechnologyPalette();
 		this.setCurrentSearchEntryLibrary('archimate4', 'archimate4Implementation and Migration');
 		this.addArchimate4ImplementationAndMigrationPalette();
+		this.setCurrentSearchEntryLibrary('archimate4', 'archimate4Specializations');
+		this.addArchimate4SpecializationsPalette();
 		this.setCurrentSearchEntryLibrary();
+	};
+
+	// ArchiMate 4 has no domain-specific roles, services, processes and so on:
+	// Role, Collaboration, Service, Process, Function and Event are generic
+	// Common Domain elements. Table 14-2 lists the domain variants as example
+	// specializations (informative), shown with guillemets. They are kept out
+	// of the domain palettes and offered here instead.
+	Sidebar.prototype.addArchimate4SpecializationsPalette = function()
+	{
+		var gn = 'mxgraph.archimate4';
+		var fns = [];
+
+		var domains = [
+			{name: 'Business', domain: 'business', fillColor: '#EDD779', types: ['role', 'collab', 'serv', 'proc', 'func', 'event']},
+			{name: 'Application', domain: 'application', fillColor: '#B0D0D9', types: ['collab', 'serv', 'proc', 'func', 'event']},
+			{name: 'Technology', domain: 'technology', fillColor: '#BCD9AE', types: ['collab', 'serv', 'proc', 'func', 'event']}
+		];
+
+		var types = {
+			role: {name: 'Role', archiType: 'square', icon: 'role', w: 60, h: 35},
+			collab: {name: 'Collaboration', archiType: 'square', icon: 'collaboration', w: 60, h: 35},
+			serv: {name: 'Service', archiType: 'rounded', icon: 'service', w: 60, h: 35},
+			proc: {name: 'Process', archiType: 'rounded', icon: 'process', w: 60, h: 35},
+			func: {name: 'Function', archiType: 'rounded', icon: 'function', w: 45, h: 45},
+			event: {name: 'Event', archiType: 'rounded', icon: 'event', w: 60, h: 35}
+		};
+
+		for (var i = 0; i < domains.length; i++)
+		{
+			var d = domains[i];
+
+			for (var j = 0; j < d.types.length; j++)
+			{
+				var appType = d.types[j];
+				var t = types[appType];
+				var title = d.name + ' ' + t.name;
+				var am = 'html=1;outlineConnect=0;whiteSpace=wrap;fillColor=' + d.fillColor + ';shape=mxgraph.archimate4.';
+				var marker = 'appType=' + appType + ';archiDomain=' + d.domain +
+					';archiSpecialization=' + d.domain + t.name + ';';
+				var tooltip = title + ' (specialization of ' + t.name + ')';
+				var tags = this.getTagsForStencil(gn, '', 'archimate 4 specialization ' +
+					d.domain + ' ' + t.name.toLowerCase()).join(' ');
+
+				fns.push(this.createVertexTemplateEntry(am + 'element;archiType=' + t.archiType + ';' + marker,
+					150, 75, '«' + title + '»<br>', tooltip, null, null, tags));
+				fns.push(this.createVertexTemplateEntry(am + t.icon + ';' + marker,
+					t.w, t.h, '', tooltip, null, null, tags));
+			}
+		}
+
+		this.addPalette('archimate4Specializations', 'ArchiMate 4 / Specializations (Table 14-2)', false, mxUtils.bind(this, function(content)
+		{
+			for (var i = 0; i < fns.length; i++)
+			{
+				content.appendChild(fns[i](content));
+			}
+		}));
 	};
 
 	Sidebar.prototype.addArchimate4CommonPalette = function()
@@ -301,34 +360,10 @@
 					w * 150, h * 75, 'Business Actor', 'Business Actor', null, null, this.getTagsForStencil(gn, '', dt + 'actor').join(' ')),
 			this.createVertexTemplateEntry(am2 + 'actor;appType=actor;archiDomain=business;',
 					w * 26.5, h * 50, '', 'Business Actor', null, null, this.getTagsForStencil(gn, '', dt + 'actor').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=role;archiType=square;archiDomain=business;',
-					w * 150, h * 75, 'Business Role', 'Business Role', null, null, this.getTagsForStencil(gn, '', dt + 'role').join(' ')),
-			this.createVertexTemplateEntry(am + 'role;appType=role;archiDomain=business;',
-					w * 60, h * 35, '', 'Business Role', null, null, this.getTagsForStencil(gn, '', dt + 'role').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=collab;archiType=square;archiDomain=business;',
-					w * 150, h * 75, 'Business Collaboration', 'Business Collaboration', null, null, this.getTagsForStencil(gn, '', dt + 'collaboration').join(' ')),
-			this.createVertexTemplateEntry(am + 'collaboration;appType=collab;archiDomain=business;',
-					w * 60, h * 35, '', 'Business Collaboration', null, null, this.getTagsForStencil(gn, '', dt + 'collaboration').join(' ')),
 			this.createVertexTemplateEntry(am + 'element;appType=interface;archiType=square;archiDomain=business;',
 					w * 150, h * 75, 'Business Interface', 'Business Interface', null, null, this.getTagsForStencil(gn, '', dt + 'interface').join(' ')),
 			this.createVertexTemplateEntry(am + 'interface;appType=interface;archiDomain=business;',
 					w * 70, h * 35, '', 'Business Interface', null, null, this.getTagsForStencil(gn, '', dt + 'interface').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=serv;archiType=rounded;archiDomain=business;',
-					w * 150, h * 75, 'Business Service', 'Business Service', null, null, this.getTagsForStencil(gn, '', dt + 'service').join(' ')),
-			this.createVertexTemplateEntry(am + 'service;appType=serv;archiDomain=business;',
-					w * 60, h * 35, '', 'Business Service', null, null, this.getTagsForStencil(gn, '', dt + 'service').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=proc;archiType=rounded;archiDomain=business;',
-					w * 150, h * 75, 'Business Process', 'Business Process', null, null, this.getTagsForStencil(gn, '', dt + 'process').join(' ')),
-			this.createVertexTemplateEntry(am + 'process;appType=proc;archiDomain=business;',
-					w * 60, h * 35, '', 'Business Process', null, null, this.getTagsForStencil(gn, '', dt + 'process').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=func;archiType=rounded;archiDomain=business;',
-					w * 150, h * 75, 'Business Function', 'Business Function', null, null, this.getTagsForStencil(gn, '', dt + 'function').join(' ')),
-			this.createVertexTemplateEntry(am + 'function;appType=func;archiDomain=business;',
-					w * 45, h * 45, '', 'Business Function', null, null, this.getTagsForStencil(gn, '', dt + 'function').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=event;archiType=rounded;archiDomain=business;',
-					w * 150, h * 75, 'Business Event', 'Business Event', null, null, this.getTagsForStencil(gn, '', dt + 'event').join(' ')),
-			this.createVertexTemplateEntry(am + 'event;appType=event;archiDomain=business;',
-					w * 60, h * 35, '', 'Business Event', null, null, this.getTagsForStencil(gn, '', dt + 'event').join(' ')),
 			this.createVertexTemplateEntry(am + 'element;appType=passive;archiType=square;archiDomain=business;',
 					w * 150, h * 75, 'Business Object', 'Business Object', null, null, this.getTagsForStencil(gn, '', dt + 'business object').join(' ')),
 			this.createVertexTemplateEntry(am + 'businessObject;overflow=fill;appType=passive;archiDomain=business;',
@@ -367,30 +402,10 @@
 					w * 150, h * 75, 'Application Component', 'Application Component', null, null, this.getTagsForStencil(gn, '', dt + 'component').join(' ')),
 			this.createVertexTemplateEntry(am + 'component;appType=comp;archiDomain=application;',
 					w * 48, h * 40, '', 'Application Component', null, null, this.getTagsForStencil(gn, '', dt + 'component').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=collab;archiType=square;archiDomain=application;',
-					w * 150, h * 75, 'Application Collaboration', 'Application Collaboration', null, null, this.getTagsForStencil(gn, '', dt + 'collaboration').join(' ')),
-			this.createVertexTemplateEntry(am + 'collaboration;appType=collab;archiDomain=application;',
-					w * 60, h * 35, '', 'Application Collaboration', null, null, this.getTagsForStencil(gn, '', dt + 'collaboration').join(' ')),
 			this.createVertexTemplateEntry(am + 'element;appType=interface;archiType=square;archiDomain=application;',
 					w * 150, h * 75, 'Application Interface', 'Application Interface', null, null, this.getTagsForStencil(gn, '', dt + 'interface').join(' ')),
 			this.createVertexTemplateEntry(am + 'interface;appType=interface;archiDomain=application;',
 					w * 70, h * 35, '', 'Application Interface', null, null, this.getTagsForStencil(gn, '', dt + 'interface').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=serv;archiType=rounded;archiDomain=application;',
-					w * 150, h * 75, 'Application Service', 'Application Service', null, null, this.getTagsForStencil(gn, '', dt + 'service').join(' ')),
-			this.createVertexTemplateEntry(am + 'service;appType=serv;archiDomain=application;',
-					w * 60, h * 35, '', 'Application Service', null, null, this.getTagsForStencil(gn, '', dt + 'service').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=proc;archiType=rounded;archiDomain=application;',
-					w * 150, h * 75, 'Application Process', 'Application Process', null, null, this.getTagsForStencil(gn, '', dt + 'process').join(' ')),
-			this.createVertexTemplateEntry(am + 'process;appType=proc;archiDomain=application;',
-					w * 60, h * 35, '', 'Application Process', null, null, this.getTagsForStencil(gn, '', dt + 'process').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=func;archiType=rounded;archiDomain=application;',
-					w * 150, h * 75, 'Application Function', 'Application Function', null, null, this.getTagsForStencil(gn, '', dt + 'function').join(' ')),
-			this.createVertexTemplateEntry(am + 'function;appType=func;archiDomain=application;',
-					w * 45, h * 45, '', 'Application Function', null, null, this.getTagsForStencil(gn, '', dt + 'function').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=event;archiType=rounded;archiDomain=application;',
-					w * 150, h * 75, 'Application Event', 'Application Event', null, null, this.getTagsForStencil(gn, '', dt + 'event').join(' ')),
-			this.createVertexTemplateEntry(am + 'event;appType=event;archiDomain=application;',
-					w * 60, h * 35, '', 'Application Event', null, null, this.getTagsForStencil(gn, '', dt + 'event').join(' ')),
 			this.createVertexTemplateEntry(am + 'element;appType=passive;archiType=square;archiDomain=application;',
 					w * 150, h * 75, 'Data Object', 'Data Object', null, null, this.getTagsForStencil(gn, '', dt + 'data object').join(' ')),
 			this.createVertexTemplateEntry(am + 'businessObject;overflow=fill;appType=passive;archiDomain=application;',
@@ -437,30 +452,6 @@
 					w * 150, h * 75, 'System Software', 'System Software', null, null, this.getTagsForStencil(gn, '', dt + 'system software').join(' ')),
 			this.createVertexTemplateEntry(am + 'sysSw;appType=sysSw;archiDomain=technology;',
 					w * 40, h * 40, '', 'System Software', null, null, this.getTagsForStencil(gn, '', dt + 'system software').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=collab;archiType=square;archiDomain=technology;',
-					w * 150, h * 75, 'Technology Collaboration', 'Technology Collaboration', null, null, this.getTagsForStencil(gn, '', dt + 'collaboration').join(' ')),
-			this.createVertexTemplateEntry(am + 'collaboration;appType=collab;archiDomain=technology;',
-					w * 60, h * 35, '', 'Technology Collaboration', null, null, this.getTagsForStencil(gn, '', dt + 'collaboration').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=path;archiType=square;archiDomain=technology;',
-					w * 150, h * 75, 'Path', 'Path', null, null, this.getTagsForStencil(gn, '', dt + 'path').join(' ')),
-			this.createVertexTemplateEntry(am + 'path;strokeWidth=6;appType=path;archiDomain=technology;',
-					w * 100, h * 30, '', 'Path', null, null, this.getTagsForStencil(gn, '', dt + 'path').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=serv;archiType=rounded;archiDomain=technology;',
-					w * 150, h * 75, 'Technology Service', 'Technology Service', null, null, this.getTagsForStencil(gn, '', dt + 'service').join(' ')),
-			this.createVertexTemplateEntry(am + 'service;appType=serv;archiDomain=technology;',
-					w * 60, h * 35, '', 'Technology Service', null, null, this.getTagsForStencil(gn, '', dt + 'service').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=proc;archiType=rounded;archiDomain=technology;',
-					w * 150, h * 75, 'Technology Process', 'Technology Process', null, null, this.getTagsForStencil(gn, '', dt + 'process').join(' ')),
-			this.createVertexTemplateEntry(am + 'process;appType=proc;archiDomain=technology;',
-					w * 60, h * 35, '', 'Technology Process', null, null, this.getTagsForStencil(gn, '', dt + 'process').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=func;archiType=rounded;archiDomain=technology;',
-					w * 150, h * 75, 'Technology Function', 'Technology Function', null, null, this.getTagsForStencil(gn, '', dt + 'function').join(' ')),
-			this.createVertexTemplateEntry(am + 'function;appType=func;archiDomain=technology;',
-					w * 45, h * 45, '', 'Technology Function', null, null, this.getTagsForStencil(gn, '', dt + 'function').join(' ')),
-			this.createVertexTemplateEntry(am + 'element;appType=event;archiType=rounded;archiDomain=technology;',
-					w * 150, h * 75, 'Technology Event', 'Technology Event', null, null, this.getTagsForStencil(gn, '', dt + 'event').join(' ')),
-			this.createVertexTemplateEntry(am + 'event;appType=event;archiDomain=technology;',
-					w * 60, h * 35, '', 'Technology Event', null, null, this.getTagsForStencil(gn, '', dt + 'event').join(' ')),
 			this.createVertexTemplateEntry(am + 'element;appType=equipment;archiType=square;archiDomain=technology;',
 					w * 150, h * 75, 'Equipment', 'Equipment', null, null, this.getTagsForStencil(gn, '', dt + 'equipment').join(' ')),
 			this.createVertexTemplateEntry(am + 'equipment;appType=equipment;archiDomain=technology;',

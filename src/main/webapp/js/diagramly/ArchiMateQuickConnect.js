@@ -533,10 +533,12 @@
 		return style + 'archiDomain=' + domain + ';';
 	};
 
-	// This is the semantic ArchiMate 4 element set. Common elements occur only
-	// once, even though the draw.io sidebar also presents domain-coloured
-	// variants. Relationships and Grouping are excluded. The two junctions are
-	// included because their first connected relationship defines their type.
+	// This is the semantic ArchiMate 4 element set. Common elements occur once,
+	// in the Common Domain colour, as in the examples of the specification.
+	// Domain variants such as Business Role are specializations (Table 14-2)
+	// and are offered in their own sidebar palette. Relationships and Grouping
+	// are excluded. The two junctions are included because their first
+	// connected relationship defines their type.
 	var archimate4ShapePickerEntries = [
 		{label: 'Role', common: true, appType: 'role', archiType: 'square'},
 		{label: 'Collaboration', common: true, appType: 'collab', archiType: 'square'},
@@ -592,26 +594,6 @@
 			style: 'archimate4Junction=or;ellipse;html=1;verticalLabelPosition=bottom;labelBackgroundColor=#ffffff;verticalAlign=top;fillColor=#ffffff;'}
 	];
 
-	var archimate4CoreDomainColors = {
-		business: '#EDD779',
-		application: '#B0D0D9',
-		technology: '#BCD9AE'
-	};
-
-	function getCommonElementStyle(graph, source, entry)
-	{
-		var domain = getCellStyleValue(graph, source, 'archiDomain', 'common');
-		var fillColor = archimate4CoreDomainColors[domain];
-
-		if (fillColor == null)
-		{
-			domain = 'common';
-			fillColor = '#E5DFD3';
-		}
-
-		return getArchimate4ElementStyle(domain, fillColor, entry.appType, entry.archiType);
-	};
-
 	function getArchimate4ShapePickerCells(graph, source)
 	{
 		var cells = [];
@@ -619,7 +601,8 @@
 		for (var i = 0; i < archimate4ShapePickerEntries.length; i++)
 		{
 			var entry = archimate4ShapePickerEntries[i];
-			var style = entry.common ? getCommonElementStyle(graph, source, entry) : entry.style;
+			var style = entry.common ? getArchimate4ElementStyle('common', '#E5DFD3',
+				entry.appType, entry.archiType) : entry.style;
 			var value = (entry.value != null) ? entry.value : entry.label;
 			var cell = graph.createVertex(null, null, value, 0, 0, entry.width || 150,
 				entry.height || 75, style, false);
