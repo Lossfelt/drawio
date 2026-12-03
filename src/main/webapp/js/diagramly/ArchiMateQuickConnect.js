@@ -331,37 +331,80 @@
 		return choices;
 	};
 
-	/**
-	 * Returns the choices for a relationship between two elements, limited to
-	 * the relationships Appendix B.5 permits. Derived relationships are marked.
-	 * All relationships are offered if an element type is unknown.
-	 */
-	function getElementRelationChoices(graph, edge, source, target)
+	function reverseEdge(graph, edge)
 	{
-		var sourceKey = getArchimate4ElementKey(graph, source);
-		var targetKey = getArchimate4ElementKey(graph, target);
+		var source = graph.model.getTerminal(edge, true);
+		var target = graph.model.getTerminal(edge, false);
+		graph.model.setTerminal(edge, target, true);
+		graph.model.setTerminal(edge, source, false);
+	};
+
+	/**
+	 * Returns the choices from sourceKey to targetKey that Appendix B.5
+	 * permits, marking derived relationships. Choosing a reversed choice also
+	 * reverses the edge. Undirected Association is left out of reversed
+	 * choices, since it means the same in both directions.
+	 */
+	function getDirectedRelationChoices(graph, edge, sourceKey, targetKey, reversed)
+	{
 		var choices = [];
 
 		for (var i = 0; i < relations.length; i++)
 		{
 			(function(relation)
 			{
-				var validity = (sourceKey != null && targetKey != null) ?
-					getRelationValidity(sourceKey, targetKey, relation) : null;
+				var validity = getRelationValidity(sourceKey, targetKey, relation);
 
-				if (validity != 'invalid')
+				if (validity != 'invalid' && !(reversed && relation.id == 'association'))
 				{
 					choices.push({label: relation.label + ((validity == 'derived') ?
 						' (utledet)' : ''), apply: function()
 					{
-						applyArchiMateRelation(graph, edge, relation, []);
+						graph.model.beginUpdate();
+						try
+						{
+							if (reversed)
+							{
+								reverseEdge(graph, edge);
+							}
+
+							applyArchiMateRelation(graph, edge, relation, []);
+						}
+						finally
+						{
+							graph.model.endUpdate();
+						}
 					}});
 				}
 			})(relations[i]);
 		}
 
-		return {choices: choices, checked: sourceKey != null && targetKey != null &&
-			window.archimate4RelationshipMatrix != null};
+		return choices;
+	};
+
+	/**
+	 * Returns the choices for a relationship between two elements as groups,
+	 * one for each direction, so that a valid relationship is found whichever
+	 * element the connection was started from. All relationships are offered
+	 * in one group if an element type is unknown.
+	 */
+	function getElementRelationGroups(graph, edge, source, target)
+	{
+		var sourceKey = getArchimate4ElementKey(graph, source);
+		var targetKey = getArchimate4ElementKey(graph, target);
+
+		if (sourceKey == null || targetKey == null || window.archimate4RelationshipMatrix == null)
+		{
+			return [{choices: getRelationChoices(graph, edge, relations, [])}];
+		}
+
+		var sourceLabel = getElementLabel(sourceKey);
+		var targetLabel = getElementLabel(targetKey);
+
+		return [{title: sourceLabel + ' → ' + targetLabel,
+				choices: getDirectedRelationChoices(graph, edge, sourceKey, targetKey, false)},
+			{title: targetLabel + ' → ' + sourceLabel + ' (snur pilen)',
+				choices: getDirectedRelationChoices(graph, edge, targetKey, sourceKey, true)}];
 	};
 
 	/**
@@ -560,12 +603,9 @@
 		}
 		else if (isArchimate4Cell(graph, source) && isArchimate4Cell(graph, target))
 		{
-			var result = getElementRelationChoices(graph, edge, source, target);
-			ui.showArchiMateQuickConnectDialog(edge, result.choices, false, result.checked ?
-				'Viser relasjonene ArchiMate 4 tillater mellom ' +
-				getElementLabel(getArchimate4ElementKey(graph, source)) + ' og ' +
-				getElementLabel(getArchimate4ElementKey(graph, target)) +
-				' (Appendix B.5).' : null);
+			var groups = getElementRelationGroups(graph, edge, source, target);
+			ui.showArchiMateQuickConnectDialog(edge, groups, false, (groups.length > 1) ?
+				'Viser relasjonene ArchiMate 4 tillater i hver retning (Appendix B.5).' : null);
 		}
 	};
 
@@ -694,23 +734,40 @@
 		relationList.style.display = 'grid';
 		relationList.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
 		relationList.style.gap = '6px';
-		relationList.style.maxHeight = '300px';
+		relationList.style.maxHeight = '420px';
 		relationList.style.overflowY = 'auto';
 		container.appendChild(relationList);
 
-		for (var i = 0; i < choices.length; i++)
+		// Choices may be given as groups with a title, such as one per direction
+		var groups = (choices.length > 0 && choices[0].choices != null) ?
+			choices : [{choices: choices}];
+
+		for (var i = 0; i < groups.length; i++)
 		{
-			(mxUtils.bind(this, function(choice)
+			if (groups[i].title != null)
 			{
-				var button = mxUtils.button(choice.label, mxUtils.bind(this, function()
+				var heading = document.createElement('div');
+				mxUtils.write(heading, groups[i].title);
+				heading.style.gridColumn = '1 / -1';
+				heading.style.fontWeight = 'bold';
+				heading.style.marginTop = (i > 0) ? '8px' : '0px';
+				relationList.appendChild(heading);
+			}
+
+			for (var j = 0; j < groups[i].choices.length; j++)
+			{
+				(mxUtils.bind(this, function(choice)
 				{
-					choice.apply();
-					this.hideDialog();
-				}));
-				button.style.width = '100%';
-				button.style.textAlign = 'left';
-				relationList.appendChild(button);
-			}))(choices[i]);
+					var button = mxUtils.button(choice.label, mxUtils.bind(this, function()
+					{
+						choice.apply();
+						this.hideDialog();
+					}));
+					button.style.width = '100%';
+					button.style.textAlign = 'left';
+					relationList.appendChild(button);
+				}))(groups[i].choices[j]);
+			}
 		}
 
 		var footer = document.createElement('div');
