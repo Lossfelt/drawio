@@ -4,8 +4,177 @@
  */
 (function()
 {
+	// The element palettes show each element twice: as a box (archimate4.element)
+	// and in compact icon form. The user chooses which forms to show. Hiding is
+	// done with CSS classes, so search results and palettes are not rebuilt.
+	var archimate4PaletteViewKey = 'archimate4PaletteView';
+	var archimate4PaletteViews = [
+		{id: 'both', label: 'Both'},
+		{id: 'boxed', label: 'Boxed'},
+		{id: 'compact', label: 'Icons'}
+	];
+
+	function getArchimate4PaletteView()
+	{
+		try
+		{
+			var view = localStorage.getItem(archimate4PaletteViewKey);
+
+			for (var i = 0; i < archimate4PaletteViews.length; i++)
+			{
+				if (archimate4PaletteViews[i].id == view)
+				{
+					return view;
+				}
+			}
+		}
+		catch (e)
+		{
+			// Storage may be unavailable; fall back to showing both forms
+		}
+
+		return 'both';
+	};
+
+	function setArchimate4PaletteView(view)
+	{
+		try
+		{
+			localStorage.setItem(archimate4PaletteViewKey, view);
+		}
+		catch (e)
+		{
+			// Ignored: the choice then lasts for this session only
+		}
+	};
+
+	function installArchimate4PaletteViewCss()
+	{
+		if (document.getElementById('geArchimate4PaletteViewCss') == null)
+		{
+			var css = document.createElement('style');
+			css.id = 'geArchimate4PaletteViewCss';
+			css.textContent = '.geArchimate4ViewBoxed .geArchimate4Compact,' +
+				'.geArchimate4ViewCompact .geArchimate4Boxed{display:none !important;}';
+			document.head.appendChild(css);
+		}
+	};
+
+	Sidebar.prototype.applyArchimate4PaletteView = function(view)
+	{
+		var classes = this.container.classList;
+		classes.toggle('geArchimate4ViewBoxed', view == 'boxed');
+		classes.toggle('geArchimate4ViewCompact', view == 'compact');
+	};
+
+	// View > ArchiMate 4 Shapes chooses which element forms the palettes show.
+	// The View menu is wrapped once the editor exists, since the order in which
+	// menu scripts and this file load differs between dev mode and the build.
+	function installArchimate4ViewMenu(sidebar)
+	{
+		var ui = sidebar.editorUi;
+		var viewMenu = (ui != null && ui.menus != null) ? ui.menus.get('view') : null;
+
+		if (viewMenu == null || viewMenu.archimate4ViewMenu)
+		{
+			return;
+		}
+
+		var funct = viewMenu.funct;
+		viewMenu.archimate4ViewMenu = true;
+
+		viewMenu.funct = function(menu, parent)
+		{
+			funct.apply(this, arguments);
+
+			// Hidden again if the ArchiMate 4 library is removed from the sidebar
+			if (sidebar.palettes['archimate4Common'] == null)
+			{
+				return;
+			}
+
+			var current = getArchimate4PaletteView();
+			menu.addSeparator(parent);
+			var submenu = menu.addItem('ArchiMate 4 Shapes', null, null, parent);
+
+			for (var i = 0; i < archimate4PaletteViews.length; i++)
+			{
+				(function(view)
+				{
+					var item = menu.addItem(view.label, null, function()
+					{
+						setArchimate4PaletteView(view.id);
+						sidebar.applyArchimate4PaletteView(view.id);
+					}, submenu);
+
+					if (view.id == current)
+					{
+						menu.addCheckmark(item, Editor.checkmarkImage);
+					}
+				})(archimate4PaletteViews[i]);
+			}
+		};
+	};
+
+	// Tags every ArchiMate 4 element template as boxed or compact. Junctions
+	// and relationships (edge templates) are left untouched.
+	function tagArchimate4Entries(sidebar)
+	{
+		var createEntry = sidebar.createVertexTemplateEntry;
+
+		sidebar.createVertexTemplateEntry = function(style)
+		{
+			var fn = createEntry.apply(this, arguments);
+
+			if (style == null || style.indexOf('archimate4Junction') >= 0)
+			{
+				return fn;
+			}
+
+			var className = (style.indexOf('shape=mxgraph.archimate4.element;') >= 0) ?
+				'geArchimate4Boxed' : 'geArchimate4Compact';
+
+			return function()
+			{
+				var elt = fn.apply(this, arguments);
+
+				if (elt != null && elt.classList != null)
+				{
+					elt.classList.add(className);
+				}
+
+				return elt;
+			};
+		};
+
+		return function()
+		{
+			delete sidebar.createVertexTemplateEntry;
+		};
+	};
+
 	// Adds ArchiMate 4 shapes
 	Sidebar.prototype.addArchimate4Palette = function()
+	{
+		installArchimate4PaletteViewCss();
+		this.applyArchimate4PaletteView(getArchimate4PaletteView());
+		window.setTimeout(mxUtils.bind(this, function()
+		{
+			installArchimate4ViewMenu(this);
+		}), 0);
+		var untag = tagArchimate4Entries(this);
+
+		try
+		{
+			this.addArchimate4Palettes();
+		}
+		finally
+		{
+			untag();
+		}
+	};
+
+	Sidebar.prototype.addArchimate4Palettes = function()
 	{
 		this.setCurrentSearchEntryLibrary('archimate4', 'archimate4Common');
 		this.addArchimate4CommonPalette();
