@@ -605,7 +605,10 @@
 		{
 			var groups = getElementRelationGroups(graph, edge, source, target);
 			ui.showArchiMateQuickConnectDialog(edge, groups, false, (groups.length > 1) ?
-				'Viser relasjonene ArchiMate 4 tillater i hver retning (Appendix B.5).' : null);
+				'Viser relasjonene ArchiMate 4 tillater i hver retning (Appendix B.5). ' +
+				'«Utledet» betyr at relasjonen er en forkortelse av en kjede av andre ' +
+				'relasjoner. Spesifikasjonen skiller ikke mellom sikre og potensielle ' +
+				'utledninger, så sjekk at kjeden finnes i modellen.' : null);
 		}
 	};
 
